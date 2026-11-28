@@ -10,6 +10,7 @@ from app.db.session import get_async_db
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.models import User
 from app.modules.evaluation.schemas import (
+    AgentTelemetrySummary,
     EvalCompareRequest,
     EvalComparisonResponse,
     EvalQueryCreate,
@@ -76,3 +77,13 @@ async def list_evaluation_runs(
     """List persisted evaluation runs."""
     runs = await EvaluationService(session, settings).list_runs(limit=limit)
     return [EvalRunResponse.model_validate(r) for r in runs]
+
+
+@router.get("/agent-metrics", response_model=AgentTelemetrySummary)
+async def get_agent_telemetry(
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_async_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AgentTelemetrySummary:
+    """Return aggregated agent latency, token usage, tool success rate, and violations."""
+    return await EvaluationService(session, settings).get_agent_telemetry(current_user.id)

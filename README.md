@@ -43,6 +43,7 @@ A modular, production-oriented AI career discovery, deterministic job recommenda
 - **Phase 1 (Candidate & Job Foundation)**: Complete.
 - **Phase 2 (Search & Recommendation)**: Complete.
 - **Phase 3 (Agentic AI & Persistent Memory)**: Complete.
-  - Persistent structured preference memory distinguishing `hard_constraint` vs `soft_preference` and `explicit` vs `inferred` (pending confirmation) + `PreferenceHistory` audit trail (`app/modules/memory`)
-  - Stateful LangGraph `StateGraph` agent with SQLAlchemy/PostgreSQL checkpointing (`SQLAlchemyCheckpointSaver`) and 7 typed service-backed tools (`search_jobs`, `get_job_details`, `update_preferences`, `get_candidate_profile`, `compare_jobs`, `save_job`, `tailor_resume`) (`app/modules/agent`)
-  - Alembic migration `0003_phase3_memory_agent` and Next.js `/agent` conversational workspace & preference confirmation panel
+- **Phase 4 (Resume Tailoring, Observability & Evaluation)**: Complete.
+  - Skill-gap analysis, original-vs-modified resume diffs, deterministic zero-fabrication grounding verifier, and explicit user approval workflow (`app/modules/tailoring`)
+  - Langfuse + OpenTelemetry observability (`app/ai/observability.py`), Redis caching (`app/infrastructure/cache.py`), and aggregated agent telemetry (`GET /api/v1/evaluation/agent-metrics`)
+  - Alembic migration `0004_phase4_tailoring` and Next.js `/tailoring` and `/analytics` UI pages

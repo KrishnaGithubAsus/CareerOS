@@ -14,6 +14,7 @@ from app.modules.memory.models import (
 )
 from app.modules.recommendations.models import RecommendationLog
 from app.modules.resumes.models import Resume
+from app.modules.tailoring.models import TailoredResume
 
 __all__ = [
     "AgentCheckpoint",
@@ -30,5 +31,6 @@ __all__ = [
     "RecommendationLog",
     "Resume",
     "SavedJob",
+    "TailoredResume",
     "User",
 ]

@@ -9,6 +9,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.observability import LangfuseTracer, ai_span
 from app.core.config import Settings, get_settings
 from app.modules.agent.checkpointer import SQLAlchemyCheckpointSaver
 from app.modules.agent.graph import build_agent_graph
@@ -27,6 +28,7 @@ class AgentService:
         self._settings = settings or get_settings()
         self._memory_repo = MemoryRepository(session)
         self._memory = MemoryService(session)
+        self._tracer = LangfuseTracer(self._settings)
 
     async def send_message(
         self,
@@ -64,19 +66,19 @@ class AgentService:
         )
 
         started = time.perf_counter()
-        result = await graph.ainvoke(
-            {"messages": [HumanMessage(content=user_text)]},
-            config={
-                "configurable": {"thread_id": conv.langgraph_thread_id},
-                "recursion_limit": 12,
-            },
-        )
+        with ai_span("agent.turn", {"user_id": user_id, "conversation_id": conv.id}):
+            result = await graph.ainvoke(
+                {"messages": [HumanMessage(content=user_text)]},
+                config={
+                    "configurable": {"thread_id": conv.langgraph_thread_id},
+                    "recursion_limit": 12,
+                },
+            )
         latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
 
         # Extract newly generated tool calls & final assistant response from this turn
         turn_messages = self._slice_after_last_human(result.get("messages", []))
         tools_invoked: list[ToolExecutionSummary] = []
-        serialized_tool_calls: list[dict[str, Any]] = []
         token_usage: dict[str, Any] = {}
         assistant_text = ""
 
@@ -89,9 +91,6 @@ class AgentService:
                     tc_id = str(tc.get("id", ""))
                     args = dict(tc.get("args", {}))
                     pending_args_by_id[tc_id] = args
-                    serialized_tool_calls.append(
-                        {"id": tc_id, "name": tc.get("name"), "args": args}
-                    )
                 if msg.content:
                     assistant_text = str(msg.content)
             elif isinstance(msg, ToolMessage):
@@ -112,6 +111,16 @@ class AgentService:
                     )
                 )
 
+        serialized_tool_calls = [
+            {
+                "id": t.tool_name,
+                "name": t.tool_name,
+                "args": t.arguments,
+                "success": t.success,
+            }
+            for t in tools_invoked
+        ]
+
         assistant_msg = await self._memory_repo.add_message(
             conversation_id=conv.id,
             user_id=user_id,
@@ -127,6 +136,18 @@ class AgentService:
         await self._session.refresh(assistant_msg)
 
         pending_prefs = await self._memory.list_preferences(user_id, status="pending_confirmation")
+
+        self._tracer.record_trace(
+            trace_id=trace_id,
+            name="agent_turn",
+            user_id=str(user_id),
+            input_payload={"conversation_id": str(conv.id), "message": user_text},
+            output_payload={
+                "assistant_preview": assistant_text[:300],
+                "tools": [t.tool_name for t in tools_invoked],
+            },
+            metadata={"latency_ms": latency_ms, "token_usage": token_usage},
+        )
 
         return AgentChatResponse(
             conversation_id=conv.id,

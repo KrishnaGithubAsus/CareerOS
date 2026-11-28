@@ -71,3 +71,14 @@ class EvalRunResponse(BaseModel):
 class EvalComparisonResponse(BaseModel):
     k: int
     runs: list[EvalRunResponse]
+
+
+class AgentTelemetrySummary(BaseModel):
+    total_agent_turns: int
+    total_tool_calls: int
+    tool_success_rate: float
+    avg_latency_ms: float
+    total_input_tokens: int
+    total_output_tokens: int
+    total_tokens: int
+    recommendation_constraint_violation_rate: float

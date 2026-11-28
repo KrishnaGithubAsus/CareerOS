@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bot, Briefcase, LayoutDashboard, LogOut, Sparkles, UserCheck } from "lucide-react";
+import {
+  Bot,
+  Briefcase,
+  FileText,
+  LayoutDashboard,
+  LineChart,
+  LogOut,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,6 +22,8 @@ const NAV_ITEMS = [
   { href: "/jobs", label: "Jobs & Discovery", icon: Briefcase },
   { href: "/recommendations", label: "Recommendations", icon: Sparkles },
   { href: "/agent", label: "Career Agent", icon: Bot },
+  { href: "/tailoring", label: "Tailoring", icon: FileText },
+  { href: "/analytics", label: "Analytics", icon: LineChart },
 ];
 
 export function Navbar() {

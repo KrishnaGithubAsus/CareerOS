@@ -12,6 +12,7 @@ from app.modules.memory.router import router as memory_router
 from app.modules.recommendations.router import router as recommendations_router
 from app.modules.resumes.router import router as resumes_router
 from app.modules.search.router import router as search_router
+from app.modules.tailoring.router import router as tailoring_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(auth_router)
@@ -24,6 +25,7 @@ api_v1_router.include_router(recommendations_router)
 api_v1_router.include_router(evaluation_router)
 api_v1_router.include_router(memory_router)
 api_v1_router.include_router(agent_router)
+api_v1_router.include_router(tailoring_router)
 
 
 @api_v1_router.get("/info", tags=["system"])

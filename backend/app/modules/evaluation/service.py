@@ -3,6 +3,7 @@
 import time
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.reranker import get_reranker_provider
@@ -18,6 +19,7 @@ from app.modules.evaluation.metrics import (
 from app.modules.evaluation.models import EvalJudgment, EvalQuery, EvalRun
 from app.modules.evaluation.repository import EvaluationRepository
 from app.modules.evaluation.schemas import (
+    AgentTelemetrySummary,
     EvalCompareRequest,
     EvalComparisonResponse,
     EvalJudgmentResponse,
@@ -27,7 +29,9 @@ from app.modules.evaluation.schemas import (
     EvalRunRequest,
     EvalRunResponse,
 )
+from app.modules.memory.models import Message
 from app.modules.recommendations.constraints import evaluate_hard_constraints
+from app.modules.recommendations.models import RecommendationLog
 from app.modules.recommendations.schemas import HardConstraintsInput
 from app.modules.search.repository import SearchRepository
 from app.modules.search.schemas import JobSearchFilters, JobSearchRequest
@@ -185,3 +189,62 @@ class EvaluationService:
 
     async def list_runs(self, limit: int = 30) -> list[EvalRun]:
         return await self._repo.list_runs(limit=limit)
+
+    async def get_agent_telemetry(self, user_id: UUID) -> AgentTelemetrySummary:
+        """Aggregate real agent latency, token usage, tool success rate, and violations."""
+        msgs = list(
+            (
+                await self._session.execute(
+                    select(Message).where(Message.user_id == user_id, Message.role == "assistant")
+                )
+            )
+            .scalars()
+            .all()
+        )
+        total_turns = len(msgs)
+        latencies = [float(m.latency_ms) for m in msgs if m.latency_ms is not None]
+        avg_latency = round(sum(latencies) / len(latencies), 2) if latencies else 0.0
+
+        total_tools = 0
+        successful_tools = 0
+        in_tokens = 0
+        out_tokens = 0
+        tot_tokens = 0
+
+        for m in msgs:
+            for tc in m.tool_calls:
+                total_tools += 1
+                if tc.get("success", True):
+                    successful_tools += 1
+            usage = m.token_usage or {}
+            in_tokens += int(usage.get("input_tokens", 0) or 0)
+            out_tokens += int(usage.get("output_tokens", 0) or 0)
+            tot_tokens += int(usage.get("total_tokens", 0) or 0)
+
+        if tot_tokens == 0 and (in_tokens or out_tokens):
+            tot_tokens = in_tokens + out_tokens
+
+        tool_rate = round(successful_tools / total_tools, 4) if total_tools else 1.0
+
+        rec_logs = list(
+            (
+                await self._session.execute(
+                    select(RecommendationLog).where(RecommendationLog.user_id == user_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        violations = sum(1 for r in rec_logs if not r.hard_constraints_passed)
+        violation_rate = round(violations / len(rec_logs), 4) if rec_logs else 0.0
+
+        return AgentTelemetrySummary(
+            total_agent_turns=total_turns,
+            total_tool_calls=total_tools,
+            tool_success_rate=tool_rate,
+            avg_latency_ms=avg_latency,
+            total_input_tokens=in_tokens,
+            total_output_tokens=out_tokens,
+            total_tokens=tot_tokens,
+            recommendation_constraint_violation_rate=violation_rate,
+        )
