@@ -42,8 +42,7 @@ A modular, production-oriented AI career discovery, deterministic job recommenda
 - **Phase 0 (Architecture & Foundation)**: Complete.
 - **Phase 1 (Candidate & Job Foundation)**: Complete.
 - **Phase 2 (Search & Recommendation)**: Complete.
-  - 384-d embeddings (`SentenceTransformers` + deterministic fallback) and CrossEncoder reranking (`app/ai/embeddings.py`, `app/ai/reranker.py`)
-  - Hybrid search combining PostgreSQL FTS `tsvector` + `pgvector` cosine similarity + Reciprocal Rank Fusion (`app/modules/search`)
-  - Deterministic recommendation engine with hard-constraint filtering, weighted multi-factor scoring, evidence explanations, and `RecommendationLog` persistence (`app/modules/recommendations`)
-  - Offline IR evaluation pipeline (`Precision@K`, `Recall@K`, `NDCG@K`, `MRR`, constraint violation rate) and retrieval mode ablation runner (`app/modules/evaluation`)
-  - Alembic migration `0002_phase2_recommendations_eval` and Next.js `/recommendations` UI
+- **Phase 3 (Agentic AI & Persistent Memory)**: Complete.
+  - Persistent structured preference memory distinguishing `hard_constraint` vs `soft_preference` and `explicit` vs `inferred` (pending confirmation) + `PreferenceHistory` audit trail (`app/modules/memory`)
+  - Stateful LangGraph `StateGraph` agent with SQLAlchemy/PostgreSQL checkpointing (`SQLAlchemyCheckpointSaver`) and 7 typed service-backed tools (`search_jobs`, `get_job_details`, `update_preferences`, `get_candidate_profile`, `compare_jobs`, `save_job`, `tailor_resume`) (`app/modules/agent`)
+  - Alembic migration `0003_phase3_memory_agent` and Next.js `/agent` conversational workspace & preference confirmation panel
