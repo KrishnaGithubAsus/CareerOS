@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
+  ArrowRight,
   Bot,
   Briefcase,
   Database,
@@ -21,38 +23,44 @@ import { LivenessResponseSchema, ReadinessResponseSchema } from "@/lib/schemas/h
 const MODULES = [
   {
     name: "Candidate Intelligence",
+    href: "/profile",
     phase: "Phase 1",
     description: "Resume PDF/DOCX ingestion, structured profile extraction, and profile editing.",
     icon: UserCheck,
   },
   {
-    name: "Job Discovery & Hybrid Search",
+    name: "Job Discovery & Ingestion",
+    href: "/jobs",
     phase: "Phase 1–2",
-    description: "Permitted API/CSV ingestion, deduplication, FTS + pgvector RRF hybrid retrieval.",
+    description: "Permitted API/CSV ingestion, normalization, deduplication, and saved jobs.",
     icon: Briefcase,
   },
   {
-    name: "Recommendation Engine",
+    name: "Hybrid Search & Ranking",
+    href: "/recommendations",
     phase: "Phase 2",
-    description: "Deterministic hard-constraint filtering, weighted scoring, and CrossEncoder reranking.",
+    description: "FTS + pgvector RRF hybrid search, hard-constraint filtering, and CrossEncoder rerank.",
     icon: ShieldCheck,
   },
   {
     name: "LangGraph Career Agent",
+    href: "/agent",
     phase: "Phase 3",
     description: "Stateful tool-calling agent with explicit vs. inferred preference memory.",
     icon: Bot,
   },
   {
     name: "Grounded Resume Tailoring",
+    href: "/tailoring",
     phase: "Phase 4",
-    description: "Skill-gap analysis and diff review with zero-fabrication guardrails.",
+    description: "Skill-gap analysis and diff review with zero-fabrication guardrails & approval.",
     icon: FileText,
   },
   {
     name: "Evaluation & Observability",
-    phase: "Phase 2–4",
-    description: "Precision@K, Recall@K, NDCG@K, MRR, Langfuse traces, and OpenTelemetry.",
+    href: "/analytics",
+    phase: "Phase 2–5",
+    description: "Precision@K, Recall@K, NDCG@K, MRR, Langfuse traces, and agent telemetry.",
     icon: LineChart,
   },
 ];
@@ -74,10 +82,11 @@ export default function HomePage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight">CareerOS</h1>
-            <Badge variant="secondary">Phase 4 Tailoring & Observability</Badge>
+            <Badge variant="success">v1.0 Production Ready</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Modular AI career discovery, deterministic ranking, and stateful LangGraph agent platform.
+            Modular AI career discovery, deterministic ranking, grounded resume tailoring, and
+            stateful LangGraph agent platform.
           </p>
         </div>
         <Button
@@ -170,27 +179,33 @@ export default function HomePage() {
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">System Architecture Modules</h2>
+          <h2 className="text-lg font-semibold tracking-tight">CareerOS Workspaces</h2>
           <p className="text-sm text-muted-foreground">
-            Domain-isolated modules built incrementally across Phases 1–5.
+            Explore candidate intelligence, job discovery, deterministic recommendations, and agentic
+            workflows.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((mod) => {
             const Icon = mod.icon;
             return (
-              <Card key={mod.name}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
-                    <Badge variant="outline">{mod.phase}</Badge>
-                  </div>
-                  <CardTitle className="pt-2">{mod.name}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground">{mod.description}</p>
-                </CardContent>
-              </Card>
+              <Link key={mod.name} href={mod.href} className="group block">
+                <Card className="h-full transition-colors group-hover:border-primary/40">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <Icon className="h-4 w-4 text-muted-foreground" />
+                      <Badge variant="outline">{mod.phase}</Badge>
+                    </div>
+                    <CardTitle className="flex items-center justify-between pt-2">
+                      <span>{mod.name}</span>
+                      <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">{mod.description}</p>
+                  </CardContent>
+                </Card>
+              </Link>
             );
           })}
         </div>

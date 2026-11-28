@@ -1,49 +1,95 @@
 # CareerOS
 
-A modular, production-oriented AI career discovery, deterministic job recommendation, resume tailoring, and stateful LangGraph agent platform.
+**CareerOS** is a modular, production-oriented AI career discovery, deterministic job recommendation, grounded resume tailoring, and stateful LangGraph agent platform.
 
-## Documentation
+## Architecture & Documentation
 
-- [System Architecture](docs/architecture.md)
-- [Folder Structure](docs/folder-structure.md)
-- [Database Schema & ER Diagram](docs/database-schema.md)
-- [API Contracts](docs/api-contracts.md)
-- [Technology Decisions](docs/tech-decisions.md)
-- [Phased Roadmap](docs/roadmap.md)
+- [System Architecture & Diagrams](docs/architecture.md)
+- [Project Folder Structure](docs/folder-structure.md)
+- [Database ER Diagram & Schema](docs/database-schema.md)
+- [REST API Contracts](docs/api-contracts.md)
+- [Technology Decisions & Trade-offs](docs/tech-decisions.md)
+- [Phased Implementation Roadmap](docs/roadmap.md)
 
-## Quick Start (Local Development)
+## Implemented Capabilities (Phases 0–5)
 
-1. Copy environment variables:
-   ```bash
-   cp .env.example .env
-   ```
-2. Start infrastructure & services via Docker Compose:
-   ```bash
-   docker compose up --build
-   ```
-3. Or run backend & frontend locally:
-   - **Backend**:
-     ```bash
-     cd backend
-     python -m venv .venv
-     .venv\Scripts\activate   # Windows
-     pip install -e ".[dev]"
-     uvicorn app.main:app --reload
-     ```
-   - **Frontend**:
-     ```bash
-     cd frontend
-     npm install
-     npm run dev
-     ```
+1. **Candidate Intelligence (`auth`, `candidates`, `resumes`)**
+   - Argon2 password hashing + JWT access/refresh tokens with strict per-user data isolation.
+   - PDF & DOCX resume upload to S3/MinIO, SHA-256 hashing, Celery async extraction, structured Pydantic profile parsing, and editable candidate profiles.
+2. **Permitted Job Discovery (`job_ingestion`, `jobs`)**
+   - Connectors for permitted public APIs (`Remotive`, `Greenhouse`, `Lever`) and CSV import.
+   - HTML cleaning, skill/salary/experience/remote/employment extraction, `(source, external_id)` + `content_hash` deduplication, and user-scoped saved jobs.
+3. **Hybrid Search & Deterministic Recommendation Engine (`search`, `recommendations`)**
+   - 384-d embeddings (`SentenceTransformers` + deterministic fallback) and CrossEncoder reranking.
+   - PostgreSQL `tsvector` FTS + `pgvector` cosine similarity fused via Reciprocal Rank Fusion (RRF).
+   - Hard-constraint filter engine + deterministic weighted scoring (`semantic`, `skill_overlap`, `experience_fit`, `soft_preference`) + evidence-based explanations.
+4. **Stateful LangGraph Agent & Persistent Memory (`agent`, `memory`)**
+   - `StateGraph` with SQLAlchemy/PostgreSQL checkpointing (`SQLAlchemyCheckpointSaver`) and 7 typed service-backed tools (`search_jobs`, `get_job_details`, `update_preferences`, `get_candidate_profile`, `compare_jobs`, `save_job`, `tailor_resume`).
+   - Distinguishes `hard_constraint` vs. `soft_preference` and `explicit` vs. `inferred` (held as `pending_confirmation` until approved by the user) with full `PreferenceHistory` audit logging.
+5. **Grounded Resume Tailoring & Observability (`tailoring`, `evaluation`)**
+   - Skill-gap analysis, original-vs-modified section diffs, deterministic zero-fabrication grounding verifier, and explicit approval required before exporting.
+   - Langfuse LLM tracing + OpenTelemetry instrumentation + offline IR evaluation (`Precision@K`, `Recall@K`, `NDCG@K`, `MRR`, `constraint_violation_rate`) + agent telemetry (`tool_success_rate`, `avg_latency_ms`, `token_usage`).
+6. **Production Readiness**
+   - Sliding-window rate limiting, HTTP security headers, production secret validation, non-root Docker image, `docker-compose.prod.yml`, and GitHub Actions CI/CD (`.github/workflows/ci.yml`).
 
-## Current Status
+## Quick Start
 
-- **Phase 0 (Architecture & Foundation)**: Complete.
-- **Phase 1 (Candidate & Job Foundation)**: Complete.
-- **Phase 2 (Search & Recommendation)**: Complete.
-- **Phase 3 (Agentic AI & Persistent Memory)**: Complete.
-- **Phase 4 (Resume Tailoring, Observability & Evaluation)**: Complete.
-  - Skill-gap analysis, original-vs-modified resume diffs, deterministic zero-fabrication grounding verifier, and explicit user approval workflow (`app/modules/tailoring`)
-  - Langfuse + OpenTelemetry observability (`app/ai/observability.py`), Redis caching (`app/infrastructure/cache.py`), and aggregated agent telemetry (`GET /api/v1/evaluation/agent-metrics`)
-  - Alembic migration `0004_phase4_tailoring` and Next.js `/tailoring` and `/analytics` UI pages
+### Option A: Docker Compose (Full Stack)
+
+```bash
+cp .env.example .env
+# Edit .env with your JWT_SECRET_KEY and optional OPENAI_API_KEY / GEMINI_API_KEY
+docker compose up --build
+```
+
+Run database migrations inside the backend container:
+
+```bash
+docker compose exec backend alembic upgrade head
+```
+
+For production deployment:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+```
+
+### Option B: Local Development
+
+**Backend**
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate | Linux/macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+# Optional ML packages (SentenceTransformers, Langfuse): pip install -e ".[dev,ai]"
+uvicorn app.main:app --reload
+```
+
+**Frontend**
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` for the web UI and `http://localhost:8000/docs` for OpenAPI docs.
+
+## Running Tests & Offline Evaluation
+
+```bash
+# Backend unit & API integration tests, lint, and strict typecheck
+cd backend
+pytest -v
+ruff check app tests
+mypy app
+
+# Offline retrieval ablation benchmark (requires PostgreSQL + labelled eval_queries)
+python scripts/run_offline_eval.py --k 5 --output eval_report.json
+
+# Frontend typecheck, lint, and production build
+cd ../frontend
+npm run typecheck
+npm run lint
+npm run build
+```

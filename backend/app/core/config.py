@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV_PATH = Path(__file__).resolve().parents[3] / ".env"
@@ -69,6 +69,21 @@ class Settings(BaseSettings):
 
     # External HTTP / resilience defaults
     external_request_timeout_seconds: float = 15.0
+
+    # Rate limiting
+    rate_limit_enabled: bool = True
+    rate_limit_requests_per_minute: int = 120
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        """Reject insecure default JWT secrets when running in production."""
+        if self.app_env == "production":
+            insecure_prefixes = ("dev-only", "change-me")
+            if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith(insecure_prefixes):
+                raise ValueError(
+                    "Production environment requires a strong JWT_SECRET_KEY (>= 32 chars)."
+                )
+        return self
 
 
 @lru_cache

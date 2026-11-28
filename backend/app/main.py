@@ -12,6 +12,11 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger, request_id_ctx
+from app.core.rate_limit import (
+    InMemoryRateLimiter,
+    build_rate_limit_response,
+    client_rate_key,
+)
 from app.core.telemetry import configure_telemetry
 
 logger = get_logger(__name__)
@@ -46,13 +51,28 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    rate_limiter = InMemoryRateLimiter(
+        max_requests=settings.rate_limit_requests_per_minute,
+        window_seconds=60,
+    )
+
     @app.middleware("http")
-    async def attach_request_id(request: Request, call_next: object) -> Response:
+    async def attach_request_id_and_security(request: Request, call_next: object) -> Response:
         req_id = request.headers.get("X-Request-ID") or f"req_{uuid4().hex[:12]}"
         token = request_id_ctx.set(req_id)
         try:
+            if settings.rate_limit_enabled and request.url.path not in {"/healthz", "/readyz"}:
+                allowed, retry_after = rate_limiter.allow(client_rate_key(request))
+                if not allowed:
+                    resp = build_rate_limit_response(retry_after)
+                    resp.headers["X-Request-ID"] = req_id
+                    return resp
+
             response: Response = await call_next(request)  # type: ignore[operator]
             response.headers["X-Request-ID"] = req_id
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
             return response
         finally:
             request_id_ctx.reset(token)
