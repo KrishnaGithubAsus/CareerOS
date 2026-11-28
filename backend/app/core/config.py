@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    use_ml_models: bool = True
 
     # Observability
     langfuse_enabled: bool = False

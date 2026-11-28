@@ -41,8 +41,9 @@ A modular, production-oriented AI career discovery, deterministic job recommenda
 
 - **Phase 0 (Architecture & Foundation)**: Complete.
 - **Phase 1 (Candidate & Job Foundation)**: Complete.
-  - Argon2 + JWT authentication and strict user-level data isolation (`auth`)
-  - MinIO/S3 PDF & DOCX resume upload, Celery async parsing, and editable `CandidateProfile` (`resumes`, `candidates`)
-  - Permitted job connectors (Remotive, Greenhouse, Lever) + CSV import, normalization, content-hash deduplication, and saved jobs (`job_ingestion`, `jobs`)
-  - Alembic initial PostgreSQL + `pgvector` schema migration (`0001_phase1_foundation`)
-  - Next.js App Router UI for login/registration, profile & resume management, and job discovery (`frontend/src/app`)
+- **Phase 2 (Search & Recommendation)**: Complete.
+  - 384-d embeddings (`SentenceTransformers` + deterministic fallback) and CrossEncoder reranking (`app/ai/embeddings.py`, `app/ai/reranker.py`)
+  - Hybrid search combining PostgreSQL FTS `tsvector` + `pgvector` cosine similarity + Reciprocal Rank Fusion (`app/modules/search`)
+  - Deterministic recommendation engine with hard-constraint filtering, weighted multi-factor scoring, evidence explanations, and `RecommendationLog` persistence (`app/modules/recommendations`)
+  - Offline IR evaluation pipeline (`Precision@K`, `Recall@K`, `NDCG@K`, `MRR`, constraint violation rate) and retrieval mode ablation runner (`app/modules/evaluation`)
+  - Alembic migration `0002_phase2_recommendations_eval` and Next.js `/recommendations` UI

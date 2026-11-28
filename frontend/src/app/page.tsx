@@ -74,7 +74,7 @@ export default function HomePage() {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight">CareerOS</h1>
-            <Badge variant="secondary">Phase 1 Foundation</Badge>
+            <Badge variant="secondary">Phase 2 Search & Recommendations</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Modular AI career discovery, deterministic ranking, and stateful LangGraph agent platform.

@@ -5,6 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.embeddings import build_profile_embedding_text, get_embedding_provider
 from app.modules.candidates.models import CandidateProfile
 from app.modules.candidates.repository import CandidateRepository
 from app.modules.candidates.schemas import CandidateProfileUpdate
@@ -30,6 +31,14 @@ class CandidateService:
     ) -> CandidateProfile:
         profile = await self.get_or_create_profile(user_id)
         await self._repo.update_profile(profile, payload)
+        embed_text = build_profile_embedding_text(
+            headline=profile.headline,
+            current_title=profile.current_title,
+            summary=profile.summary,
+            desired_roles=profile.desired_roles,
+            skills=profile.skills,
+        )
+        profile.profile_embedding = get_embedding_provider().embed_text(embed_text)
         await self._session.commit()
         await self._session.refresh(profile)
         return profile

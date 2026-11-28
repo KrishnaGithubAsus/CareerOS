@@ -1,7 +1,9 @@
 """Job ingestion orchestration service."""
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.embeddings import build_job_embedding_text, get_embedding_provider
 from app.core.config import Settings
 from app.core.exceptions import DomainValidationError
 from app.modules.job_ingestion.connectors import (
@@ -81,9 +83,35 @@ class JobIngestionService:
         run: JobIngestionRun,
         items: list[JobCreateNormalized],
     ) -> JobIngestionRun:
+        embedder = get_embedding_provider(self._settings)
+        dialect_name = (
+            self._session.bind.dialect.name if self._session.bind is not None else "sqlite"
+        )
         created = updated = skipped = 0
         for dto in items:
-            _job, action = await self._jobs.upsert_normalized(dto)
+            job, action = await self._jobs.upsert_normalized(dto)
+            if action in {"created", "updated"}:
+                text_for_vec = build_job_embedding_text(
+                    title=job.title,
+                    company=job.company,
+                    required_skills=job.required_skills,
+                    description_clean=job.description_clean,
+                    location=job.location,
+                    remote_type=job.remote_type,
+                )
+                job.embedding = embedder.embed_text(text_for_vec)
+                if dialect_name == "postgresql":
+                    await self._session.execute(
+                        text(
+                            "UPDATE jobs SET search_vector = "
+                            "setweight(to_tsvector('english', coalesce(title, '')), 'A') || "
+                            "setweight(to_tsvector('english', coalesce(company, '')), 'A') || "
+                            "setweight(to_tsvector('english', "
+                            "coalesce(description_clean, '')), 'C') "
+                            "WHERE id = :job_id"
+                        ),
+                        {"job_id": job.id},
+                    )
             if action == "created":
                 created += 1
             elif action == "updated":
