@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from app.ai.llm import get_chat_model
 from app.core.config import Settings
 from app.core.exceptions import NotFoundError, register_exception_handlers
 
@@ -11,7 +12,18 @@ def test_settings_defaults() -> None:
     settings = Settings(app_env="test")
     assert settings.app_name == "CareerOS"
     assert settings.api_v1_prefix == "/api/v1"
-    assert settings.llm_provider in {"openai", "gemini"}
+    assert settings.llm_provider in {"openai", "gemini", "groq"}
+
+
+def test_groq_chat_model_configuration() -> None:
+    settings = Settings(
+        app_env="test",
+        llm_provider="groq",
+        groq_api_key="gsk_test_dummy_key_not_real",
+        groq_model="llama-3.3-70b-versatile",
+    )
+    model = get_chat_model(settings)
+    assert model is not None
 
 
 async def test_domain_error_envelope() -> None:

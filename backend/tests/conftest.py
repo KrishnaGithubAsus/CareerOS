@@ -61,8 +61,10 @@ def test_settings() -> Settings:
         otel_enabled=False,
         langfuse_enabled=False,
         jwt_secret_key="test-secret-key-at-least-32-characters-long",
+        llm_provider="openai",
         openai_api_key=None,
         gemini_api_key=None,
+        groq_api_key=None,
     )
 
 

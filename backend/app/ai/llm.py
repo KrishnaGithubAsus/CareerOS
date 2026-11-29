@@ -1,4 +1,4 @@
-"""Provider-agnostic LLM client abstraction supporting OpenAI and Gemini."""
+"""Provider-agnostic LLM client abstraction supporting OpenAI, Gemini, and Groq."""
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -17,6 +17,16 @@ def get_chat_model(settings: Settings, *, temperature: float = 0.0) -> BaseChatM
         return ChatOpenAI(
             model=settings.openai_model,
             api_key=settings.openai_api_key,  # type: ignore[arg-type]
+            base_url=settings.openai_base_url,
+            temperature=temperature,
+            timeout=settings.external_request_timeout_seconds,
+            max_retries=2,
+        )
+    if settings.llm_provider == "groq" and settings.groq_api_key:
+        return ChatOpenAI(
+            model=settings.groq_model,
+            api_key=settings.groq_api_key,  # type: ignore[arg-type]
+            base_url=settings.groq_base_url,
             temperature=temperature,
             timeout=settings.external_request_timeout_seconds,
             max_retries=2,
