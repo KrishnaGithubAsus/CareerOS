@@ -3,13 +3,22 @@
 import * as React from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileUp, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  FileText,
+  FileUp,
+  Save,
+  Sparkles,
+  UploadCloud,
+  UserCheck,
+} from "lucide-react";
 import { z } from "zod";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch, apiUpload } from "@/lib/api-client";
 import {
@@ -17,6 +26,7 @@ import {
   ResumeSchema,
   type CandidateProfile,
 } from "@/lib/schemas/candidate";
+import { cn } from "@/lib/utils";
 
 function ProfileEditorForm({
   profile,
@@ -44,19 +54,20 @@ function ProfileEditorForm({
         body: JSON.stringify(payload),
       }),
     onSuccess: () => {
-      setSaveMessage("Profile saved.");
+      setSaveMessage("Profile saved & vector embedding updated.");
       onSaved();
     },
   });
 
+  const parsedSkillsPreview = skillsText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setSaveMessage(null);
-    const skills = skillsText
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((name) => ({ name }));
+    const skills = parsedSkillsPreview.map((name) => ({ name }));
     const desiredRoles = desiredRolesText
       .split(",")
       .map((s) => s.trim())
@@ -83,10 +94,12 @@ function ProfileEditorForm({
   }
 
   return (
-    <form onSubmit={handleSaveProfile} className="space-y-4">
+    <form onSubmit={handleSaveProfile} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Headline</label>
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Headline
+          </label>
           <Input
             value={headline}
             onChange={(e) => setHeadline(e.target.value)}
@@ -94,7 +107,9 @@ function ProfileEditorForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Current Title</label>
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Current Title
+          </label>
           <Input
             value={currentTitle}
             onChange={(e) => setCurrentTitle(e.target.value)}
@@ -102,7 +117,9 @@ function ProfileEditorForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Location</label>
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Location
+          </label>
           <Input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
@@ -110,7 +127,9 @@ function ProfileEditorForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Years of Experience</label>
+          <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Years of Experience
+          </label>
           <Input
             type="number"
             step="0.5"
@@ -124,7 +143,9 @@ function ProfileEditorForm({
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-sm font-medium">Professional Summary</label>
+        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Professional Summary
+        </label>
         <Textarea
           rows={3}
           value={summary}
@@ -133,17 +154,30 @@ function ProfileEditorForm({
         />
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium">Skills (comma-separated)</label>
+      <div className="space-y-2">
+        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Skills (comma-separated)
+        </label>
         <Input
           value={skillsText}
           onChange={(e) => setSkillsText(e.target.value)}
           placeholder="Python, FastAPI, PostgreSQL, pgvector, TypeScript, Next.js"
         />
+        {parsedSkillsPreview.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {parsedSkillsPreview.slice(0, 16).map((skill) => (
+              <Badge key={skill} variant="secondary" className="text-[11px]">
+                {skill}
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-sm font-medium">Desired Roles (comma-separated)</label>
+        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Desired Roles (comma-separated)
+        </label>
         <Input
           value={desiredRolesText}
           onChange={(e) => setDesiredRolesText(e.target.value)}
@@ -152,7 +186,9 @@ function ProfileEditorForm({
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-sm font-medium">Achievements (one per line)</label>
+        <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Key Achievements (one per line)
+        </label>
         <Textarea
           rows={3}
           value={achievementsText}
@@ -161,16 +197,19 @@ function ProfileEditorForm({
         />
       </div>
 
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
         {saveMessage ? (
-          <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-4 w-4" />
             {saveMessage}
           </span>
         ) : (
-          <span />
+          <span className="text-xs text-muted-foreground">
+            Changes automatically refresh your 384-d profile embedding.
+          </span>
         )}
-        <Button type="submit" disabled={updateMutation.isPending}>
+        <Button type="submit" variant="gradient" disabled={updateMutation.isPending}>
+          <Save className="h-4 w-4" />
           {updateMutation.isPending ? "Saving..." : "Save Profile"}
         </Button>
       </div>
@@ -183,6 +222,7 @@ export default function ProfilePage() {
   const queryClient = useQueryClient();
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [applyMessage, setApplyMessage] = React.useState<string | null>(null);
+  const [isDragging, setIsDragging] = React.useState(false);
 
   const profileQuery = useQuery({
     queryKey: ["candidate", "me"],
@@ -217,25 +257,33 @@ export default function ProfilePage() {
         method: "POST",
       }),
     onSuccess: () => {
-      setApplyMessage("Parsed resume merged into profile.");
+      setApplyMessage("Extracted resume fields merged into your profile.");
       void queryClient.invalidateQueries({ queryKey: ["candidate", "me"] });
     },
   });
 
   if (authLoading) {
-    return <main className="mx-auto max-w-5xl p-6 text-sm text-muted-foreground">Loading...</main>;
+    return (
+      <main className="mx-auto w-full max-w-6xl space-y-4 p-6">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-96 w-full" />
+      </main>
+    );
   }
 
   if (!user) {
     return (
       <main className="mx-auto flex max-w-lg flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
-        <h1 className="text-xl font-semibold">Sign in required</h1>
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-primary">
+          <UserCheck className="h-6 w-6" />
+        </div>
+        <h1 className="text-xl font-semibold">Sign in to manage your Candidate Profile</h1>
         <p className="text-sm text-muted-foreground">
-          Create an account or sign in to upload resumes and manage your structured candidate profile.
+          Upload resumes, extract structured skills, and power semantic job matching.
         </p>
         <div className="flex gap-2">
           <Link href="/login">
-            <Button>Sign in</Button>
+            <Button variant="gradient">Sign in</Button>
           </Link>
           <Link href="/register">
             <Button variant="outline">Create account</Button>
@@ -246,53 +294,98 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Candidate Intelligence & Resumes</h1>
-        <p className="text-sm text-muted-foreground">
-          Upload a PDF or DOCX resume, inspect structured extraction, and edit your validated profile.
-        </p>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-8">
+      <div className="animate-fade-in-up flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Candidate Intelligence & Resumes</h1>
+          <p className="text-sm text-muted-foreground">
+            Upload a PDF or DOCX resume to MinIO, extract structured data, and edit your validated
+            profile.
+          </p>
+        </div>
+        {profileQuery.data && (
+          <Badge variant="outline" className="w-fit">
+            {profileQuery.data.skills.length} skills indexed
+          </Badge>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
+        <Card className="animate-fade-in-up lg:col-span-1">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FileUp className="h-4 w-4" />
+              <FileUp className="h-4 w-4 text-primary" />
               Resume Upload
             </CardTitle>
-            <CardDescription>PDF or DOCX (max 10 MB)</CardDescription>
+            <CardDescription>PDF or DOCX up to 10 MB</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Input
-              type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              disabled={uploadMutation.isPending}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const file = e.dataTransfer.files?.[0];
                 if (file) uploadMutation.mutate(file);
               }}
-            />
-            {uploadMutation.isPending && (
-              <p className="text-xs text-muted-foreground">Uploading and parsing resume...</p>
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition-all",
+                isDragging
+                  ? "border-primary bg-accent/80 scale-[1.01]"
+                  : "border-border hover:border-primary/50 hover:bg-secondary/40"
+              )}
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-primary">
+                <UploadCloud className="h-5 w-5" />
+              </div>
+              <div className="text-sm font-medium">
+                {uploadMutation.isPending ? "Uploading & parsing..." : "Drop resume or click to browse"}
+              </div>
+              <div className="text-xs text-muted-foreground">Stored encrypted in MinIO/S3</div>
+              <input
+                type="file"
+                className="hidden"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                disabled={uploadMutation.isPending}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) uploadMutation.mutate(file);
+                }}
+              />
+            </label>
+
+            {uploadError && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-600 dark:text-rose-400">
+                {uploadError}
+              </div>
             )}
-            {uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
             {applyMessage && (
-              <p className="text-xs text-emerald-600 dark:text-emerald-400">{applyMessage}</p>
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+                {applyMessage}
+              </div>
             )}
 
-            <div className="space-y-3 pt-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Uploaded Resumes
+            <div className="space-y-3 pt-1">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Uploaded Resumes ({resumesQuery.data?.length ?? 0})
               </h4>
-              {resumesQuery.data?.length ? (
+              {resumesQuery.isLoading ? (
+                <Skeleton className="h-20 w-full" />
+              ) : resumesQuery.data?.length ? (
                 resumesQuery.data.map((res) => (
                   <div
                     key={res.id}
-                    className="space-y-2 rounded-lg border border-border p-3 text-sm"
+                    className="space-y-2.5 rounded-xl border border-border/80 bg-secondary/30 p-3 text-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-medium">{res.filename}</span>
+                      <span className="flex items-center gap-1.5 truncate font-medium">
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate">{res.filename}</span>
+                      </span>
                       <Badge variant={res.parse_status === "completed" ? "success" : "secondary"}>
                         {res.parse_status}
                       </Badge>
@@ -308,7 +401,7 @@ export default function ProfilePage() {
                         disabled={applyMutation.isPending}
                         onClick={() => applyMutation.mutate(res.id)}
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3.5 w-3.5 text-primary" />
                         Apply Extracted Data to Profile
                       </Button>
                     )}
@@ -321,11 +414,12 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2">
+        <Card className="animate-fade-in-up lg:col-span-2">
           <CardHeader>
             <CardTitle>Structured Candidate Profile</CardTitle>
             <CardDescription>
-              Validated fields used by hybrid search, deterministic ranking, and resume tailoring.
+              Validated fields powering hybrid retrieval, deterministic ranking, and resume
+              tailoring.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -338,7 +432,11 @@ export default function ProfilePage() {
                 }}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">Loading profile...</p>
+              <div className="space-y-3">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-24 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
             )}
           </CardContent>
         </Card>

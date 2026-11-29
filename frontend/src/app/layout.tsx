@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Navbar } from "@/components/layout/navbar";
+import { AppShell } from "@/components/layout/navbar";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -27,10 +27,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full bg-background text-foreground flex flex-col">
+      <body className="min-h-full bg-background text-foreground">
         <Providers>
-          <Navbar />
-          {children}
+          <AppShell>{children}</AppShell>
         </Providers>
       </body>
     </html>

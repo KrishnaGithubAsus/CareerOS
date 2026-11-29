@@ -3,13 +3,24 @@
 import * as React from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, MessageSquarePlus, Send, ShieldAlert, Wrench, X } from "lucide-react";
+import {
+  Bot,
+  Check,
+  MessageSquarePlus,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  User as UserIcon,
+  Wrench,
+  X,
+} from "lucide-react";
 import { z } from "zod";
 import { useAuth } from "@/components/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import {
   AgentChatResponseSchema,
@@ -17,6 +28,14 @@ import {
   MessageSchema,
   PreferenceSchema,
 } from "@/lib/schemas/agent";
+import { cn } from "@/lib/utils";
+
+const PROMPT_STARTERS = [
+  "Find remote only Python jobs above $120k",
+  "Show my candidate profile and active preferences",
+  "I prefer remote roles if possible",
+  "Search senior AI engineer roles",
+];
 
 export default function AgentPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -97,18 +116,27 @@ export default function AgentPage() {
   });
 
   if (authLoading) {
-    return <main className="mx-auto max-w-6xl p-6 text-sm text-muted-foreground">Loading...</main>;
+    return (
+      <main className="mx-auto w-full max-w-6xl space-y-4 p-6">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-96 w-full" />
+      </main>
+    );
   }
 
   if (!user) {
     return (
       <main className="mx-auto flex max-w-lg flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
-        <h1 className="text-xl font-semibold">Sign in required</h1>
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+          <Bot className="h-6 w-6" />
+        </div>
+        <h1 className="text-xl font-semibold">Sign in to use Career Agent</h1>
         <p className="text-sm text-muted-foreground">
-          Sign in to converse with the stateful LangGraph Career Agent and manage preference memory.
+          Converse with the stateful LangGraph agent and manage your explicit vs. inferred
+          preferences.
         </p>
         <Link href="/login">
-          <Button>Sign in</Button>
+          <Button variant="gradient">Sign in</Button>
         </Link>
       </main>
     );
@@ -127,12 +155,12 @@ export default function AgentPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="animate-fade-in-up flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Conversational AI Career Agent</h1>
           <p className="text-sm text-muted-foreground">
-            Stateful LangGraph agent with typed tools, persistent thread checkpoints, and explicit
-            vs. inferred preference governance.
+            Stateful LangGraph agent with typed tools, persistent checkpoints, and explicit vs.
+            inferred preference governance.
           </p>
         </div>
         <Button
@@ -148,11 +176,13 @@ export default function AgentPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
-          <Card className="flex flex-1 flex-col">
-            <CardHeader className="border-b border-border pb-3">
+          <Card className="flex flex-1 flex-col overflow-hidden">
+            <CardHeader className="border-b border-border/80 bg-secondary/30 pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2">
-                  <Bot className="h-4 w-4" />
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+                    <Bot className="h-4 w-4" />
+                  </div>
                   Agent Thread
                 </CardTitle>
                 <div className="flex flex-wrap gap-1.5">
@@ -170,49 +200,107 @@ export default function AgentPage() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-4">
-              <div className="min-h-[340px] max-h-[480px] space-y-3 overflow-y-auto pr-1">
+              <div className="min-h-[360px] max-h-[500px] space-y-3 overflow-y-auto pr-1">
                 {messagesQuery.data?.length ? (
-                  messagesQuery.data.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`rounded-lg border p-3 text-sm ${
-                        msg.role === "user"
-                          ? "ml-8 border-primary/20 bg-secondary"
-                          : "mr-8 border-border bg-card"
-                      }`}
-                    >
-                      <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="font-semibold uppercase">{msg.role}</span>
-                        {msg.latency_ms && <span>{msg.latency_ms.toFixed(0)} ms</span>}
-                      </div>
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
-                      {msg.tool_calls.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {msg.tool_calls.map((tc, idx) => (
-                            <Badge key={idx} variant="outline" className="font-mono text-[11px]">
-                              <Wrench className="mr-1 h-3 w-3" />
-                              {String(tc.name ?? "tool")}
-                            </Badge>
-                          ))}
+                  messagesQuery.data.map((msg) => {
+                    const isUser = msg.role === "user";
+                    return (
+                      <div
+                        key={msg.id}
+                        className={cn(
+                          "animate-fade-in-up flex gap-3",
+                          isUser ? "justify-end" : "justify-start"
+                        )}
+                      >
+                        {!isUser && (
+                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+                            <Bot className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+                        <div
+                          className={cn(
+                            "max-w-[85%] rounded-2xl border px-4 py-3 text-sm shadow-2xs",
+                            isUser
+                              ? "border-primary/20 bg-primary text-primary-foreground"
+                              : "border-border/80 bg-card text-card-foreground"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "mb-1 flex items-center justify-between gap-4 text-[11px]",
+                              isUser ? "text-indigo-100" : "text-muted-foreground"
+                            )}
+                          >
+                            <span className="font-semibold uppercase">{msg.role}</span>
+                            {msg.latency_ms && <span>{msg.latency_ms.toFixed(0)} ms</span>}
+                          </div>
+                          <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                          {msg.tool_calls.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-border/60 pt-2">
+                              {msg.tool_calls.map((tc, idx) => (
+                                <Badge key={idx} variant="outline" className="font-mono text-[11px]">
+                                  <Wrench className="mr-1 h-3 w-3 text-primary" />
+                                  {String(tc.name ?? "tool")}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))
+                        {isUser && (
+                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+                            <UserIcon className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 ) : (
-                  <div className="py-12 text-center text-sm text-muted-foreground">
-                    Start by asking e.g. &ldquo;Find remote only Python jobs above $130k&rdquo; or
-                    &ldquo;Show my candidate profile&rdquo;.
+                  <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-primary">
+                      <Sparkles className="h-6 w-6" />
+                    </div>
+                    <div className="max-w-md space-y-1">
+                      <div className="text-sm font-semibold">Ask CareerOS anything</div>
+                      <p className="text-xs text-muted-foreground">
+                        Try a starter prompt below to test tool calling, job search, and persistent
+                        preference memory.
+                      </p>
+                    </div>
+                    <div className="flex max-w-lg flex-wrap justify-center gap-2">
+                      {PROMPT_STARTERS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => sendMessageMutation.mutate(prompt)}
+                          className="cursor-pointer rounded-full border border-border bg-secondary/50 px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {sendMessageMutation.isPending && (
+                  <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-primary">
+                      <Bot className="h-3.5 w-3.5 animate-pulse" />
+                    </div>
+                    <span>Running LangGraph tools and reasoning...</span>
                   </div>
                 )}
               </div>
 
-              <form onSubmit={handleSend} className="flex gap-2 border-t border-border pt-3">
+              <form
+                onSubmit={handleSend}
+                className="flex gap-2 border-t border-border/80 pt-3"
+              >
                 <Input
                   placeholder="Ask CareerOS to search jobs, set constraints, or compare roles..."
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                 />
-                <Button type="submit" disabled={sendMessageMutation.isPending}>
+                <Button type="submit" variant="gradient" disabled={sendMessageMutation.isPending}>
                   <Send className="h-4 w-4" />
                   {sendMessageMutation.isPending ? "Running..." : "Send"}
                 </Button>
@@ -222,23 +310,26 @@ export default function AgentPage() {
         </div>
 
         <div className="space-y-4">
-          <Card>
+          <Card className={cn(pendingPrefs.length > 0 && "border-amber-500/40")}>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4" />
+                <ShieldAlert className="h-4 w-4 text-amber-500" />
                 Pending Confirmations ({pendingPrefs.length})
               </CardTitle>
               <CardDescription>
-                Inferred preferences require explicit user approval before activation.
+                Inferred preferences await your explicit confirmation before activating.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2.5 text-sm">
               {pendingPrefs.length ? (
                 pendingPrefs.map((pref) => (
-                  <div key={pref.id} className="space-y-2 rounded-lg border border-border p-2.5">
+                  <div
+                    key={pref.id}
+                    className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{pref.category}</span>
-                      <Badge variant="outline">{pref.preference_type}</Badge>
+                      <span className="font-semibold capitalize">{pref.category}</span>
+                      <Badge variant="warning">{pref.preference_type}</Badge>
                     </div>
                     <p className="font-mono text-xs text-muted-foreground">
                       {pref.key}: {JSON.stringify(pref.value)}
@@ -278,10 +369,10 @@ export default function AgentPage() {
                 activePrefs.map((pref) => (
                   <div
                     key={pref.id}
-                    className="flex items-center justify-between rounded border border-border px-2.5 py-1.5"
+                    className="flex items-center justify-between rounded-xl border border-border/70 bg-secondary/40 px-3 py-2"
                   >
                     <div>
-                      <span className="font-medium">{pref.category}</span>:{" "}
+                      <span className="font-semibold capitalize">{pref.category}</span>:{" "}
                       <span className="font-mono">{String(pref.value.val ?? "")}</span>
                     </div>
                     <Badge
