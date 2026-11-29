@@ -16,10 +16,13 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { useAuth } from "@/components/auth-provider";
+import { AlertBanner } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api-client";
 import {
@@ -28,7 +31,7 @@ import {
   MessageSchema,
   PreferenceSchema,
 } from "@/lib/schemas/agent";
-import { cn } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 
 const PROMPT_STARTERS = [
   "Find remote only Python jobs above $120k",
@@ -43,6 +46,7 @@ export default function AgentPage() {
 
   const [selectedConvId, setSelectedConvId] = React.useState<string | null>(null);
   const [messageInput, setMessageInput] = React.useState("");
+  const scrollEndRef = React.useRef<HTMLDivElement | null>(null);
 
   const conversationsQuery = useQuery({
     queryKey: ["agent", "conversations"],
@@ -64,6 +68,11 @@ export default function AgentPage() {
     queryFn: () => apiFetch("/api/v1/memory/preferences", z.array(PreferenceSchema)),
     enabled: Boolean(user),
   });
+
+  const messageCount = messagesQuery.data?.length ?? 0;
+  React.useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [messageCount, activeConvId]);
 
   const createConvMutation = useMutation({
     mutationFn: () =>
@@ -117,27 +126,30 @@ export default function AgentPage() {
 
   if (authLoading) {
     return (
-      <main className="mx-auto w-full max-w-6xl space-y-4 p-6">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-96 w-full" />
+      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <Skeleton className="h-20 w-full" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-96 w-full lg:col-span-2" />
+          <Skeleton className="h-96 w-full" />
+        </div>
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="mx-auto flex max-w-lg flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-          <Bot className="h-6 w-6" />
-        </div>
-        <h1 className="text-xl font-semibold">Sign in to use Career Agent</h1>
-        <p className="text-sm text-muted-foreground">
-          Converse with the stateful LangGraph agent and manage your explicit vs. inferred
-          preferences.
-        </p>
-        <Link href="/login">
-          <Button variant="gradient">Sign in</Button>
-        </Link>
+      <main className="mx-auto flex w-full max-w-2xl flex-1 items-center px-4 py-16 sm:px-6">
+        <EmptyState
+          className="w-full"
+          icon={Bot}
+          title="Sign in to consult Career Agent"
+          description="Chat with the stateful LangGraph agent, inspect executed search tools, and confirm explicit vs. inferred preferences."
+          action={
+            <Link href="/login">
+              <Button>Sign in</Button>
+            </Link>
+          }
+        />
       </main>
     );
   }
@@ -154,92 +166,113 @@ export default function AgentPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-8">
-      <div className="animate-fade-in-up flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Conversational AI Career Agent</h1>
-          <p className="text-sm text-muted-foreground">
-            Stateful LangGraph agent with typed tools, persistent checkpoints, and explicit vs.
-            inferred preference governance.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={createConvMutation.isPending}
-          onClick={() => createConvMutation.mutate()}
-        >
-          <MessageSquarePlus className="h-4 w-4" />
-          New Session
-        </Button>
-      </div>
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+      <PageHeader
+        title="Career Agent"
+        description="Stateful LangGraph copilot with typed retrieval tools, durable checkpoints, and explicit vs. inferred preference governance."
+        actions={
+          <Button
+            variant="outline"
+            disabled={createConvMutation.isPending}
+            onClick={() => createConvMutation.mutate()}
+          >
+            <MessageSquarePlus aria-hidden="true" className="h-4 w-4" />
+            {createConvMutation.isPending ? "Creating..." : "New session"}
+          </Button>
+        }
+      />
+
+      {createConvMutation.error && (
+        <AlertBanner variant="error">
+          {getErrorMessage(createConvMutation.error, "Unable to create a new conversation session.")}
+        </AlertBanner>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-4 lg:col-span-2">
+        <section aria-label="Agent conversation" className="flex flex-col gap-4 lg:col-span-2">
           <Card className="flex flex-1 flex-col overflow-hidden">
-            <CardHeader className="border-b border-border/80 bg-secondary/30 pb-3">
+            <CardHeader className="border-b border-border bg-secondary/35 pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-                    <Bot className="h-4 w-4" />
-                  </div>
-                  Agent Thread
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                  <Bot aria-hidden="true" className="h-4 w-4 text-primary" />
+                  Conversation Thread
                 </CardTitle>
-                <div className="flex flex-wrap gap-1.5">
-                  {(conversationsQuery.data ?? []).slice(0, 4).map((c) => (
-                    <Button
-                      key={c.id}
-                      size="sm"
-                      variant={c.id === activeConvId ? "default" : "outline"}
-                      onClick={() => setSelectedConvId(c.id)}
-                    >
-                      {c.title.slice(0, 18)}
-                    </Button>
-                  ))}
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Recent sessions">
+                  {(conversationsQuery.data ?? []).slice(0, 4).map((c) => {
+                    const isSelected = c.id === activeConvId;
+                    return (
+                      <Button
+                        key={c.id}
+                        size="sm"
+                        aria-pressed={isSelected}
+                        variant={isSelected ? "default" : "outline"}
+                        onClick={() => setSelectedConvId(c.id)}
+                      >
+                        {c.title.slice(0, 20)}
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             </CardHeader>
+
             <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-4">
-              <div className="min-h-[360px] max-h-[500px] space-y-3 overflow-y-auto pr-1">
-                {messagesQuery.data?.length ? (
+              {messagesQuery.error && (
+                <AlertBanner variant="error">
+                  {getErrorMessage(messagesQuery.error, "Unable to load messages.")}
+                </AlertBanner>
+              )}
+
+              <div className="min-h-[360px] max-h-[520px] space-y-4 overflow-y-auto pr-1">
+                {messagesQuery.isLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-16 w-3/4" />
+                    <Skeleton className="ml-auto h-14 w-2/3" />
+                    <Skeleton className="h-20 w-4/5" />
+                  </div>
+                ) : messagesQuery.data?.length ? (
                   messagesQuery.data.map((msg) => {
                     const isUser = msg.role === "user";
                     return (
                       <div
                         key={msg.id}
                         className={cn(
-                          "animate-fade-in-up flex gap-3",
+                          "animate-panel-enter flex gap-3",
                           isUser ? "justify-end" : "justify-start"
                         )}
                       >
                         {!isUser && (
-                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
-                            <Bot className="h-3.5 w-3.5" />
+                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-primary/25 bg-accent text-primary">
+                            <Bot aria-hidden="true" className="h-3.5 w-3.5" />
                           </div>
                         )}
                         <div
                           className={cn(
-                            "max-w-[85%] rounded-2xl border px-4 py-3 text-sm shadow-2xs",
+                            "max-w-[85%] rounded-xl border px-4 py-3 text-sm",
                             isUser
-                              ? "border-primary/20 bg-primary text-primary-foreground"
-                              : "border-border/80 bg-card text-card-foreground"
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-secondary/35 text-foreground"
                           )}
                         >
                           <div
                             className={cn(
                               "mb-1 flex items-center justify-between gap-4 text-[11px]",
-                              isUser ? "text-indigo-100" : "text-muted-foreground"
+                              isUser ? "text-blue-100" : "text-muted-foreground"
                             )}
                           >
-                            <span className="font-semibold uppercase">{msg.role}</span>
-                            {msg.latency_ms && <span>{msg.latency_ms.toFixed(0)} ms</span>}
+                            <span className="font-semibold capitalize">{msg.role}</span>
+                            {msg.latency_ms && (
+                              <span className="tabular-nums font-mono">
+                                {msg.latency_ms.toFixed(0)} ms
+                              </span>
+                            )}
                           </div>
                           <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                           {msg.tool_calls.length > 0 && (
-                            <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-border/60 pt-2">
+                            <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-border/70 pt-2">
                               {msg.tool_calls.map((tc, idx) => (
                                 <Badge key={idx} variant="outline" className="font-mono text-[11px]">
-                                  <Wrench className="mr-1 h-3 w-3 text-primary" />
+                                  <Wrench aria-hidden="true" className="h-3 w-3 text-primary" />
                                   {String(tc.name ?? "tool")}
                                 </Badge>
                               ))}
@@ -247,23 +280,25 @@ export default function AgentPage() {
                           )}
                         </div>
                         {isUser && (
-                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-                            <UserIcon className="h-3.5 w-3.5" />
+                          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+                            <UserIcon aria-hidden="true" className="h-3.5 w-3.5" />
                           </div>
                         )}
                       </div>
                     );
                   })
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-primary">
-                      <Sparkles className="h-6 w-6" />
+                  <div className="flex flex-col items-center justify-center gap-4 py-10 text-center">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-secondary text-primary">
+                      <Sparkles aria-hidden="true" className="h-5 w-5" />
                     </div>
                     <div className="max-w-md space-y-1">
-                      <div className="text-sm font-semibold">Ask CareerOS anything</div>
-                      <p className="text-xs text-muted-foreground">
-                        Try a starter prompt below to test tool calling, job search, and persistent
-                        preference memory.
+                      <div className="text-sm font-semibold text-foreground">
+                        Start a career search or constraint prompt
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Select a prompt below or type your own query to execute hybrid job tools and
+                        inspect extracted preference rules.
                       </p>
                     </div>
                     <div className="flex max-w-lg flex-wrap justify-center gap-2">
@@ -271,8 +306,9 @@ export default function AgentPage() {
                         <button
                           key={prompt}
                           type="button"
+                          disabled={sendMessageMutation.isPending}
                           onClick={() => sendMessageMutation.mutate(prompt)}
-                          className="cursor-pointer rounded-full border border-border bg-secondary/50 px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent"
+                          className="cursor-pointer rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                         >
                           {prompt}
                         </button>
@@ -283,52 +319,67 @@ export default function AgentPage() {
 
                 {sendMessageMutation.isPending && (
                   <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-primary">
-                      <Bot className="h-3.5 w-3.5 animate-pulse" />
+                    <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-secondary text-primary">
+                      <Bot aria-hidden="true" className="h-3.5 w-3.5 animate-pulse" />
                     </div>
                     <span>Running LangGraph tools and reasoning...</span>
                   </div>
                 )}
+                <div ref={scrollEndRef} />
               </div>
 
-              <form
-                onSubmit={handleSend}
-                className="flex gap-2 border-t border-border/80 pt-3"
-              >
+              {sendMessageMutation.error && (
+                <AlertBanner variant="error">
+                  {getErrorMessage(sendMessageMutation.error, "Unable to send message.")}
+                </AlertBanner>
+              )}
+
+              <form onSubmit={handleSend} className="flex gap-2 border-t border-border pt-3">
                 <Input
-                  placeholder="Ask CareerOS to search jobs, set constraints, or compare roles..."
+                  aria-label="Message Career Agent"
+                  placeholder="Ask CareerOS to search roles, set constraints, or compare matches..."
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                 />
-                <Button type="submit" variant="gradient" disabled={sendMessageMutation.isPending}>
-                  <Send className="h-4 w-4" />
+                <Button type="submit" disabled={sendMessageMutation.isPending || !messageInput.trim()}>
+                  <Send aria-hidden="true" className="h-4 w-4" />
                   {sendMessageMutation.isPending ? "Running..." : "Send"}
                 </Button>
               </form>
             </CardContent>
           </Card>
-        </div>
+        </section>
 
-        <div className="space-y-4">
+        <aside aria-label="Preference memory" className="space-y-4">
+          {confirmPrefMutation.error && (
+            <AlertBanner variant="error">
+              {getErrorMessage(confirmPrefMutation.error, "Unable to update preference.")}
+            </AlertBanner>
+          )}
+
           <Card className={cn(pendingPrefs.length > 0 && "border-amber-500/40")}>
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-amber-500" />
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <ShieldAlert aria-hidden="true" className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 Pending Confirmations ({pendingPrefs.length})
               </CardTitle>
-              <CardDescription>
-                Inferred preferences await your explicit confirmation before activating.
+              <CardDescription className="text-xs">
+                Inferred preferences require explicit confirmation before activating.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2.5 text-sm">
-              {pendingPrefs.length ? (
+              {preferencesQuery.isLoading ? (
+                <Skeleton className="h-20 w-full" />
+              ) : pendingPrefs.length ? (
                 pendingPrefs.map((pref) => (
                   <div
                     key={pref.id}
-                    className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"
+                    className="space-y-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold capitalize">{pref.category}</span>
+                      <span className="text-xs font-semibold capitalize text-foreground">
+                        {pref.category}
+                      </span>
                       <Badge variant="warning">{pref.preference_type}</Badge>
                     </div>
                     <p className="font-mono text-xs text-muted-foreground">
@@ -337,47 +388,63 @@ export default function AgentPage() {
                     <div className="flex gap-2">
                       <Button
                         size="sm"
+                        variant="success"
                         className="flex-1"
+                        disabled={confirmPrefMutation.isPending}
                         onClick={() => confirmPrefMutation.mutate({ id: pref.id, approved: true })}
                       >
-                        <Check className="h-3.5 w-3.5" /> Confirm
+                        <Check aria-hidden="true" className="h-3.5 w-3.5" /> Confirm
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         className="flex-1"
+                        disabled={confirmPrefMutation.isPending}
                         onClick={() => confirmPrefMutation.mutate({ id: pref.id, approved: false })}
                       >
-                        <X className="h-3.5 w-3.5" /> Reject
+                        <X aria-hidden="true" className="h-3.5 w-3.5" /> Reject
                       </Button>
                     </div>
                   </div>
                 ))
               ) : (
-                <p className="text-xs text-muted-foreground">No pending inferred preferences.</p>
+                <p className="rounded-lg border border-dashed border-border py-5 text-center text-xs text-muted-foreground">
+                  No pending inferred preferences.
+                </p>
               )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle>Active Memory ({activePrefs.length})</CardTitle>
-              <CardDescription>Hard constraints & soft preferences applied to search.</CardDescription>
+              <CardTitle className="text-sm font-semibold">
+                Active Memory ({activePrefs.length})
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Hard constraints and soft preferences applied to search.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
-              {activePrefs.length ? (
+              {preferencesQuery.isLoading ? (
+                <Skeleton className="h-20 w-full" />
+              ) : activePrefs.length ? (
                 activePrefs.map((pref) => (
                   <div
                     key={pref.id}
-                    className="flex items-center justify-between rounded-xl border border-border/70 bg-secondary/40 px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/35 px-3 py-2"
                   >
-                    <div>
-                      <span className="font-semibold capitalize">{pref.category}</span>:{" "}
-                      <span className="font-mono">{String(pref.value.val ?? "")}</span>
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold capitalize text-foreground">
+                        {pref.category}
+                      </span>
+                      :{" "}
+                      <span className="font-mono text-muted-foreground">
+                        {String(pref.value.val ?? "")}
+                      </span>
                     </div>
                     <Badge
                       variant={
-                        pref.preference_type === "hard_constraint" ? "default" : "secondary"
+                        pref.preference_type === "hard_constraint" ? "info" : "secondary"
                       }
                     >
                       {pref.preference_type === "hard_constraint" ? "Hard" : "Soft"}
@@ -385,11 +452,13 @@ export default function AgentPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted-foreground">No active preferences saved yet.</p>
+                <p className="rounded-lg border border-dashed border-border py-5 text-center text-muted-foreground">
+                  No active preferences stored yet.
+                </p>
               )}
             </CardContent>
           </Card>
-        </div>
+        </aside>
       </div>
     </main>
   );

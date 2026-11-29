@@ -3,11 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { AlertBanner } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,54 +27,55 @@ export default function LoginPage() {
       await login(email, password);
       router.push("/profile");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to sign in.");
+      setError(getErrorMessage(err, "Invalid email or password."));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 items-center px-6 py-12">
-      <div className="animate-fade-in-up grid w-full gap-6 lg:grid-cols-5">
-        <div className="hidden flex-col justify-between rounded-3xl border border-border/80 bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 p-8 text-white shadow-lg lg:col-span-2 lg:flex">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 items-center px-4 py-12 sm:px-6">
+      <div className="grid w-full gap-6 lg:grid-cols-5">
+        <aside className="hidden flex-col justify-between rounded-xl border border-slate-800 bg-slate-900 p-7 text-slate-100 lg:col-span-2 lg:flex">
           <div className="space-y-4">
-            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
-              <Sparkles className="h-5 w-5" />
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <Compass aria-hidden="true" className="h-5 w-5" />
             </div>
-            <h2 className="text-2xl font-bold tracking-tight">Welcome back to CareerOS</h2>
-            <p className="text-sm text-indigo-100/90">
-              Pick up your hybrid job search, persistent preference memory, and grounded resume
-              tailoring drafts.
+            <h1 className="text-2xl font-bold tracking-tight">Sign in to CareerOS</h1>
+            <p className="text-sm leading-relaxed text-slate-300">
+              Continue managing your structured candidate profile, preference memory, and grounded
+              resume tailoring drafts.
             </p>
           </div>
-          <div className="space-y-2.5 text-xs text-indigo-100/90">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-300" />
-              <span>Deterministic ranking + zero-fabrication tailoring</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <LockKeyhole className="h-4 w-4 text-emerald-300" />
-              <span>User-isolated profiles, resumes, and memory</span>
-            </div>
-          </div>
-        </div>
+          <ul className="space-y-3 border-t border-slate-800 pt-5 text-xs text-slate-300">
+            <li className="flex items-start gap-2.5">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <span>Deterministic hard-constraint ranking and zero-fabrication verification</span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <LockKeyhole aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
+              <span>Per-user isolated resumes, sessions, and evaluation logs</span>
+            </li>
+          </ul>
+        </aside>
 
         <Card className="lg:col-span-3">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-xl">Sign in to your workspace</CardTitle>
+          <CardHeader>
+            <CardTitle className="text-xl">Sign in</CardTitle>
             <CardDescription>
-              Access your candidate profile, resumes, Career Agent, and saved jobs.
+              Access your CareerOS workspace with your email and password.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate={false}>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium" htmlFor="email">
+                <label className="block text-sm font-medium text-foreground" htmlFor="login-email">
                   Email address
                 </label>
                 <Input
-                  id="email"
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -80,32 +83,32 @@ export default function LoginPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium" htmlFor="password">
+                <label className="block text-sm font-medium text-foreground" htmlFor="login-password">
                   Password
                 </label>
                 <Input
-                  id="password"
+                  id="login-password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Enter your password"
                 />
               </div>
-              {error && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {error}
-                </div>
-              )}
-              <Button className="w-full" variant="gradient" size="lg" type="submit" disabled={submitting}>
+
+              {error && <AlertBanner variant="error">{error}</AlertBanner>}
+
+              <Button className="w-full" size="lg" type="submit" disabled={submitting}>
                 {submitting ? "Signing in..." : "Sign in"}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </Button>
             </form>
+
             <p className="mt-5 text-center text-sm text-muted-foreground">
-              New to CareerOS?{" "}
+              Need an account?{" "}
               <Link href="/register" className="font-semibold text-primary hover:underline">
-                Create an account
+                Create one
               </Link>
             </p>
           </CardContent>

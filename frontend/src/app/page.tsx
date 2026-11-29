@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   ArrowRight,
+  Bookmark,
   Bot,
   Briefcase,
   CheckCircle2,
@@ -13,80 +14,80 @@ import {
   LineChart,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
+import { z } from "zod";
 import { useAuth } from "@/components/auth-provider";
+import { AlertBanner } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatTile } from "@/components/ui/stat-tile";
 import { apiFetch } from "@/lib/api-client";
+import { CandidateProfileSchema } from "@/lib/schemas/candidate";
 import { LivenessResponseSchema, ReadinessResponseSchema } from "@/lib/schemas/health";
+import { JobListResponseSchema, SavedJobSchema } from "@/lib/schemas/jobs";
+import { TailoredResumeSchema } from "@/lib/schemas/tailoring";
 
 const MODULES = [
   {
-    name: "Candidate Intelligence",
+    name: "Profile & Resumes",
     href: "/profile",
-    phase: "Profile & Resume",
-    accent: "from-indigo-500 to-blue-500",
+    category: "Candidate data",
     description:
-      "Upload PDF/DOCX resumes to MinIO, extract structured skills & experience, and curate your profile.",
+      "Upload PDF or DOCX resumes, extract structured skills and achievements, and maintain your 384-d profile embedding.",
     icon: UserCheck,
   },
   {
-    name: "Job Discovery & Ingestion",
+    name: "Jobs & Discovery",
     href: "/jobs",
-    phase: "Public APIs & CSV",
-    accent: "from-sky-500 to-cyan-500",
+    category: "Ingestion pipeline",
     description:
-      "Sync permitted APIs (Remotive, Greenhouse, Lever) or CSV feeds with content-hash deduplication.",
+      "Sync permitted APIs (Remotive, Greenhouse, Lever) or import CSV feeds with content-hash deduplication.",
     icon: Briefcase,
   },
   {
-    name: "Hybrid Search & Ranking",
+    name: "Search & Recommendations",
     href: "/recommendations",
-    phase: "FTS + pgvector",
-    accent: "from-violet-500 to-purple-500",
+    category: "Hybrid retrieval",
     description:
-      "Reciprocal Rank Fusion search, deterministic hard-constraint filters, and CrossEncoder reranking.",
+      "Compare FTS keyword, pgvector, and RRF hybrid search alongside deterministic constraint-checked ranking.",
     icon: ShieldCheck,
   },
   {
-    name: "LangGraph Career Agent",
+    name: "Career Agent",
     href: "/agent",
-    phase: "Stateful Tools",
-    accent: "from-fuchsia-500 to-pink-500",
+    category: "Stateful copilot",
     description:
-      "Conversational AI copilot with durable checkpoints, tool execution, and explicit vs. inferred memory.",
+      "Converse with a LangGraph copilot backed by typed search tools, durable checkpoints, and explicit memory.",
     icon: Bot,
   },
   {
-    name: "Grounded Resume Tailoring",
+    name: "Resume Tailoring",
     href: "/tailoring",
-    phase: "Zero Fabrication",
-    accent: "from-emerald-500 to-teal-500",
+    category: "Grounding guard",
     description:
-      "Side-by-side original vs. tailored diffs with grounding verification and mandatory approval.",
+      "Inspect side-by-side original vs. proposed resume revisions with zero-fabrication checks before approving.",
     icon: FileText,
   },
   {
-    name: "Evaluation & Observability",
+    name: "Evaluation & Telemetry",
     href: "/analytics",
-    phase: "IR + Telemetry",
-    accent: "from-amber-500 to-orange-500",
+    category: "Observability",
     description:
-      "Benchmark Precision@K, Recall@K, NDCG@K, MRR, tool success rates, and agent latency.",
+      "Review Precision@K, Recall@K, NDCG@K, MRR ablation runs alongside agent latency and token telemetry.",
     icon: LineChart,
   },
 ];
 
 const WORKFLOW_STEPS = [
-  { step: "1", label: "Upload Resume", href: "/profile" },
-  { step: "2", label: "Ingest Jobs", href: "/jobs" },
-  { step: "3", label: "Rank Matches", href: "/recommendations" },
-  { step: "4", label: "Ask Agent", href: "/agent" },
-  { step: "5", label: "Tailor & Approve", href: "/tailoring" },
+  { step: "1", label: "Upload resume", href: "/profile" },
+  { step: "2", label: "Ingest jobs", href: "/jobs" },
+  { step: "3", label: "Rank matches", href: "/recommendations" },
+  { step: "4", label: "Consult agent", href: "/agent" },
+  { step: "5", label: "Tailor & approve", href: "/tailoring" },
 ];
 
 export default function HomePage() {
@@ -102,210 +103,188 @@ export default function HomePage() {
     queryFn: () => apiFetch("/readyz", ReadinessResponseSchema),
   });
 
+  const jobsTotalQuery = useQuery({
+    queryKey: ["jobs", "overview-count"],
+    queryFn: () => apiFetch("/api/v1/jobs?limit=1", JobListResponseSchema),
+  });
+
+  const profileQuery = useQuery({
+    queryKey: ["candidate", "me"],
+    queryFn: () => apiFetch("/api/v1/candidates/me", CandidateProfileSchema),
+    enabled: Boolean(user),
+  });
+
+  const savedQuery = useQuery({
+    queryKey: ["jobs", "saved"],
+    queryFn: () => apiFetch("/api/v1/jobs/saved", z.array(SavedJobSchema)),
+    enabled: Boolean(user),
+  });
+
+  const draftsQuery = useQuery({
+    queryKey: ["tailoring", "drafts"],
+    queryFn: () => apiFetch("/api/v1/tailoring", z.array(TailoredResumeSchema)),
+    enabled: Boolean(user),
+  });
+
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-6 py-8">
-      {/* Hero Banner */}
-      <section className="animate-fade-in-up relative overflow-hidden rounded-3xl border border-border/80 bg-card/90 p-7 shadow-sm sm:p-9">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-accent/80 px-3 py-1 text-xs font-medium text-accent-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>CareerOS v1.0 • Hybrid Retrieval + Stateful LangGraph</span>
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              {user ? (
-                <>
-                  Welcome back, <span className="gradient-text">{user.full_name}</span>
-                </>
-              ) : (
-                <>
-                  Your Intelligent <span className="gradient-text">AI Career Command Center</span>
-                </>
-              )}
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Discover matching roles through FTS + pgvector hybrid search, rank them with
-              transparent deterministic constraints, converse with a stateful LangGraph agent, and
-              tailor resumes with zero fabrication.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
+      <PageHeader
+        title={user ? `Welcome back, ${user.full_name}` : "Career Intelligence Workspace"}
+        description="Discover matching roles through hybrid FTS and vector search, enforce transparent hard constraints, and tailor resumes with zero fabrication."
+        actions={
+          <>
             <Link href="/agent">
-              <Button variant="gradient" size="lg">
-                <Bot className="h-4 w-4" />
-                Launch Career Agent
+              <Button>
+                <Bot aria-hidden="true" className="h-4 w-4" />
+                Open Career Agent
               </Button>
             </Link>
             <Link href="/recommendations">
-              <Button variant="outline" size="lg">
-                Explore Matches
-                <ArrowRight className="h-4 w-4" />
+              <Button variant="outline">
+                Explore matches
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </Button>
             </Link>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* Guided 5-step workflow strip */}
-        <div className="relative mt-7 flex flex-wrap items-center gap-2 border-t border-border/70 pt-5">
-          <span className="mr-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Quick Flow:
-          </span>
-          {WORKFLOW_STEPS.map((item, idx) => (
-            <Link
-              key={item.step}
-              href={item.href}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 py-1 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent"
-            >
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                {item.step}
-              </span>
-              <span>{item.label}</span>
-              {idx < WORKFLOW_STEPS.length - 1 && (
-                <ArrowRight className="ml-1 h-3 w-3 text-muted-foreground/60" />
-              )}
+      {!user && (
+        <AlertBanner
+          variant="info"
+          title="Sign in to unlock personalized workspace features"
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Link href="/login">
+                <Button size="sm">Sign in</Button>
+              </Link>
+              <Link href="/register">
+                <Button size="sm" variant="outline">
+                  Create account
+                </Button>
+              </Link>
+            </div>
+          }
+        >
+          Public job search and system health are available right away. Sign in to upload resumes,
+          run personalized ranking, use Career Agent, and tailor drafts.
+        </AlertBanner>
+      )}
+
+      {/* Live Workspace Metrics (Real API data only) */}
+      <section aria-label="Workspace summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile
+          label="Indexed jobs"
+          icon={Briefcase}
+          loading={jobsTotalQuery.isLoading}
+          value={jobsTotalQuery.data ? jobsTotalQuery.data.total : "—"}
+          detail={
+            <Link href="/jobs" className="font-medium text-primary hover:underline">
+              Browse & ingest roles
             </Link>
-          ))}
-        </div>
+          }
+        />
+        <StatTile
+          label="Profile skills"
+          icon={UserCheck}
+          loading={Boolean(user) && profileQuery.isLoading}
+          value={user ? (profileQuery.data ? profileQuery.data.skills.length : "—") : "Sign in"}
+          detail={
+            user ? (
+              <Link href="/profile" className="font-medium text-primary hover:underline">
+                Manage resume & skills
+              </Link>
+            ) : (
+              "Available after sign in"
+            )
+          }
+        />
+        <StatTile
+          label="Saved opportunities"
+          icon={Bookmark}
+          loading={Boolean(user) && savedQuery.isLoading}
+          value={user ? (savedQuery.data ? savedQuery.data.length : "—") : "Sign in"}
+          detail={
+            user ? (
+              <Link href="/jobs" className="font-medium text-primary hover:underline">
+                Review bookmarked roles
+              </Link>
+            ) : (
+              "Bookmark roles to track"
+            )
+          }
+        />
+        <StatTile
+          label="Tailoring drafts"
+          icon={FileText}
+          loading={Boolean(user) && draftsQuery.isLoading}
+          value={user ? (draftsQuery.data ? draftsQuery.data.length : "—") : "Sign in"}
+          detail={
+            user ? (
+              <Link href="/tailoring" className="font-medium text-primary hover:underline">
+                Inspect & approve diffs
+              </Link>
+            ) : (
+              "Zero-fabrication diffs"
+            )
+          }
+        />
       </section>
 
-      {/* Live Health & Infrastructure */}
-      <section className="grid gap-4 md:grid-cols-2">
-        <Card className="animate-fade-in-up">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-primary" />
-                Backend API Liveness
-              </CardTitle>
-              <CardDescription>FastAPI modular monolith (/healthz)</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              {healthQuery.isLoading ? (
-                <Badge variant="secondary">Checking...</Badge>
-              ) : healthQuery.isSuccess ? (
-                <Badge variant="success">Online</Badge>
-              ) : (
-                <Badge variant="destructive">Offline</Badge>
-              )}
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Refresh system status"
-                onClick={() => {
-                  void healthQuery.refetch();
-                  void readyQuery.refetch();
-                }}
+      {/* Recommended Workflow */}
+      <section aria-label="Workflow steps" className="rounded-xl border border-border bg-card p-5 shadow-2xs">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-foreground">Recommended Workflow</h2>
+          <span className="text-xs text-muted-foreground">End-to-end sequence</span>
+        </div>
+        <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          {WORKFLOW_STEPS.map((item) => (
+            <li key={item.step}>
+              <Link
+                href={item.href}
+                className="flex items-center gap-2.5 rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {healthQuery.isLoading ? (
-              <Skeleton className="h-10 w-full" />
-            ) : healthQuery.isSuccess ? (
-              <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-                <div className="rounded-xl border border-border/70 bg-secondary/40 px-3 py-2">
-                  <span className="text-muted-foreground">service:</span>{" "}
-                  <span className="font-semibold text-foreground">{healthQuery.data.service}</span>
-                </div>
-                <div className="rounded-xl border border-border/70 bg-secondary/40 px-3 py-2">
-                  <span className="text-muted-foreground">env:</span>{" "}
-                  <span className="font-semibold text-foreground">
-                    {healthQuery.data.environment}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs">
-                Backend API is not reachable at{" "}
-                <code className="rounded bg-secondary px-1.5 py-0.5 font-mono">
-                  {process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}
-                </code>
-                . Start Docker Compose to connect.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="animate-fade-in-up">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Database className="h-4 w-4 text-primary" />
-                Infrastructure Readiness
-              </CardTitle>
-              <CardDescription>PostgreSQL + pgvector, Redis, MinIO (/readyz)</CardDescription>
-            </div>
-            {readyQuery.isLoading ? (
-              <Badge variant="secondary">Checking...</Badge>
-            ) : readyQuery.isSuccess && readyQuery.data.status === "ready" ? (
-              <Badge variant="success">
-                <CheckCircle2 className="mr-1 h-3 w-3" />
-                All Systems Ready
-              </Badge>
-            ) : (
-              <Badge variant="warning">Awaiting Stack</Badge>
-            )}
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            {readyQuery.isLoading ? (
-              <Skeleton className="h-10 w-full" />
-            ) : readyQuery.isSuccess ? (
-              <div className="grid grid-cols-3 gap-2">
-                {Object.entries(readyQuery.data.dependencies).map(([name, dep]) => (
-                  <div
-                    key={name}
-                    className="flex items-center justify-between rounded-xl border border-border/70 bg-secondary/40 px-3 py-2 text-xs"
-                  >
-                    <span className="font-medium capitalize text-foreground">{name}</span>
-                    <Badge variant={dep.status === "ok" ? "success" : "destructive"}>
-                      {dep.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs">
-                Run <code className="rounded bg-secondary px-1.5 py-0.5 font-mono">docker compose up -d</code> to initialize PostgreSQL, Redis, and MinIO.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+                <span className="tabular-nums flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-xs font-semibold text-primary">
+                  {item.step}
+                </span>
+                <span className="truncate">{item.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {/* Workspaces Bento Grid */}
-      <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">CareerOS Workspaces</h2>
-            <p className="text-sm text-muted-foreground">
-              Jump directly into any domain module.
-            </p>
-          </div>
+      {/* Domain Modules */}
+      <section aria-label="Workspace modules" className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Workspaces</h2>
+          <p className="text-sm text-muted-foreground">
+            Open any domain module directly.
+          </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((mod) => {
             const Icon = mod.icon;
             return (
-              <Link key={mod.name} href={mod.href} className="group block">
-                <Card className="card-interactive h-full hover:border-primary/40">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center justify-between">
-                      <div
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${mod.accent} text-white shadow-sm`}
-                      >
-                        <Icon className="h-5 w-5" />
+              <Link
+                key={mod.name}
+                href={mod.href}
+                className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Card className="surface-interactive h-full">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-secondary text-foreground transition-colors group-hover:border-primary/30 group-hover:bg-accent group-hover:text-primary">
+                        <Icon aria-hidden="true" className="h-4 w-4" />
                       </div>
-                      <Badge variant="outline">{mod.phase}</Badge>
+                      <Badge variant="outline">{mod.category}</Badge>
                     </div>
-                    <CardTitle className="flex items-center justify-between pt-3">
+                    <CardTitle className="mt-3 flex items-center justify-between text-base">
                       <span>{mod.name}</span>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-1 group-hover:text-primary" />
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary"
+                      />
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -318,6 +297,118 @@ export default function HomePage() {
             );
           })}
         </div>
+      </section>
+
+      {/* Live Infrastructure & API Health */}
+      <section aria-label="System health" className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <Activity aria-hidden="true" className="h-4 w-4 text-primary" />
+                Backend API Liveness
+              </CardTitle>
+              <CardDescription className="text-xs">FastAPI service (/healthz)</CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              {healthQuery.isLoading ? (
+                <Badge variant="secondary">Checking</Badge>
+              ) : healthQuery.isSuccess ? (
+                <Badge variant="success">Online</Badge>
+              ) : (
+                <Badge variant="destructive">Offline</Badge>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Refresh backend status"
+                onClick={() => {
+                  void healthQuery.refetch();
+                  void readyQuery.refetch();
+                }}
+              >
+                <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            {healthQuery.isLoading ? (
+              <Skeleton className="h-10 w-full" />
+            ) : healthQuery.isSuccess ? (
+              <div className="grid grid-cols-2 gap-2 font-mono">
+                <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                  <span className="text-muted-foreground">service:</span>{" "}
+                  <span className="font-medium text-foreground">{healthQuery.data.service}</span>
+                </div>
+                <div className="rounded-lg border border-border bg-secondary/40 px-3 py-2">
+                  <span className="text-muted-foreground">env:</span>{" "}
+                  <span className="font-medium text-foreground">
+                    {healthQuery.data.environment}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="leading-relaxed">
+                API unreachable at{" "}
+                <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-foreground">
+                  {process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}
+                </code>
+                . Start Docker Compose to connect.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <Database aria-hidden="true" className="h-4 w-4 text-primary" />
+                Infrastructure Readiness
+              </CardTitle>
+              <CardDescription className="text-xs">
+                PostgreSQL + pgvector, Redis, MinIO (/readyz)
+              </CardDescription>
+            </div>
+            {readyQuery.isLoading ? (
+              <Badge variant="secondary">Checking</Badge>
+            ) : readyQuery.isSuccess && readyQuery.data.status === "ready" ? (
+              <Badge variant="success">
+                <CheckCircle2 aria-hidden="true" className="h-3 w-3" />
+                Ready
+              </Badge>
+            ) : (
+              <Badge variant="warning">Unavailable</Badge>
+            )}
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            {readyQuery.isLoading ? (
+              <Skeleton className="h-10 w-full" />
+            ) : readyQuery.isSuccess ? (
+              <div className="grid grid-cols-3 gap-2">
+                {Object.entries(readyQuery.data.dependencies).map(([name, dep]) => (
+                  <div
+                    key={name}
+                    className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-2.5 py-2"
+                  >
+                    <span className="font-medium capitalize text-foreground">{name}</span>
+                    <Badge variant={dep.status === "ok" ? "success" : "destructive"}>
+                      {dep.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="leading-relaxed">
+                Run{" "}
+                <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-foreground">
+                  docker compose up -d
+                </code>{" "}
+                to initialize dependencies.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </section>
     </main>
   );

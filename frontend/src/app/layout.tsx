@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AppShell } from "@/components/layout/navbar";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
-  title: "CareerOS — AI Career Discovery & Agent Platform",
+  title: "CareerOS — AI Career Discovery & Tailoring Platform",
   description:
-    "Modular AI career intelligence, hybrid job discovery, deterministic recommendations, and grounded resume tailoring.",
+    "Modular AI career workspace combining hybrid job discovery, deterministic recommendations, stateful LangGraph coaching, and grounded resume tailoring.",
 };
 
 export default function RootLayout({
@@ -26,7 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
+    >
       <body className="min-h-full bg-background text-foreground">
         <Providers>
           <AppShell>{children}</AppShell>
